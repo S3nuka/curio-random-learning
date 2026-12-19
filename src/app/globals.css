@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f5f6fa;
+  --bg-card: #ffffff;
+  --bg-subtle: #eff1f7;
+  --bg-muted: #e6e9f2;
+  --bg-hover: #dde2ee;
+  --border-hairline: #e2e5ef;
+  --border-strong: #c7cde0;
+  --ink-primary: #141720;
+  --ink-secondary: #4e5568;
+  --ink-muted: #7b8399;
+  --accent-primary: #4f46e5;
+  --accent-primary-hover: #4338ca;
+  --accent-primary-shadow: #312e81;
+  --accent-primary-fg: #ffffff;
+  --accent-primary-soft: rgba(79, 70, 229, 0.11);
+  --accent-primary-text: #4338ca;
+  --accent-amber: #d97706;
+  --accent-amber-soft: rgba(245, 158, 11, 0.13);
+  --accent-amber-border: rgba(245, 158, 11, 0.32);
+  --accent-amber-text: #b45309;
+  --accent-success: #059669;
+  --accent-success-soft: rgba(16, 185, 129, 0.12);
+  --accent-error: #dc2626;
+  --accent-error-soft: rgba(239, 68, 68, 0.11);
+  --shadow-card: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 10px 24px -6px rgba(15, 23, 42, 0.1), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+}
+
+.dark {
+  --bg-canvas: #0b0d13;
+  --bg-card: #141822;
+  --bg-subtle: #10141d;
+  --bg-muted: #1b2130;
+  --bg-hover: #232a3d;
+  --border-hairline: #23293a;
+  --border-strong: #323b54;
+  --ink-primary: #f3f5fa;
+  --ink-secondary: #9aa6be;
+  --ink-muted: #6c7790;
+  --accent-primary: #6366f1;
+  --accent-primary-hover: #7578f6;
+  --accent-primary-shadow: #4338ca;
+  --accent-primary-fg: #ffffff;
+  --accent-primary-soft: rgba(99, 102, 241, 0.17);
+  --accent-primary-text: #a5b4fc;
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: rgba(245, 158, 11, 0.15);
+  --accent-amber-border: rgba(245, 158, 11, 0.34);
+  --accent-amber-text: #fbbf24;
+  --accent-success: #10b981;
+  --accent-success-soft: rgba(16, 185, 129, 0.15);
+  --accent-error: #f87171;
+  --accent-error-soft: rgba(248, 113, 113, 0.15);
+  --shadow-card: 0 4px 20px -4px rgba(0, 0, 0, 0.45);
+  --shadow-card-hover: 0 12px 30px -6px rgba(0, 0, 0, 0.6);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans-base), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif-base), ui-serif, Georgia, serif;
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.bento-card,
+.editorial-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.bento-card-interactive:hover,
+.editorial-card-interactive:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--border-strong);
+}
+
+.tactile-primary {
+  box-shadow: 0 2px 0 var(--accent-primary-shadow);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.18s ease;
+}
+
+.dark .tactile-primary {
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.3), 0 2px 0 var(--accent-primary-shadow);
+}
+
+.tactile-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--accent-primary-shadow);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes spinSlow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmerBar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.28;
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.4s ease-in-out infinite;
+}
+
+.animate-spin-slow {
+  animation: spinSlow 14s linear infinite;
+}
+
+.animate-shimmer {
+  animation: shimmerBar 2s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 2.2s ease-in-out infinite;
+}
