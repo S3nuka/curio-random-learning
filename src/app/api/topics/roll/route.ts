@@ -63,6 +63,7 @@ export async function POST(request: Request) {
         image_url: candidate.imageUrl,
         category: pitch.category,
         teaser: pitch.teaser,
+        learning_outcomes: pitch.learning_outcomes,
         study_time: pitch.study_time,
       },
     });

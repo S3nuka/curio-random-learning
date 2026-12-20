@@ -97,6 +97,7 @@ export interface RolledCandidate {
   image_url: string | null;
   category: string;
   teaser: string;
+  learning_outcomes?: string[];
   study_time: string;
 }
 

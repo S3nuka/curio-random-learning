@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bookmark,
   BookmarkCheck,
+  CheckCircle2,
   Clock,
   RefreshCw,
   Shuffle,
@@ -252,10 +253,31 @@ export function DiscoverBento({
               </TopicArtworkBanner>
 
               {/* Card Content */}
-              <div className="p-6 sm:p-7 space-y-6">
-                <p className="text-[16px] leading-[26px] text-[var(--ink-secondary)]">
+              <div className="p-6 sm:p-7 space-y-5">
+                <p className="text-[15.5px] leading-[25px] text-[var(--ink-secondary)]">
                   {candidate.teaser}
                 </p>
+
+                {/* Concrete "What you'll learn" breakdown */}
+                {candidate.learning_outcomes &&
+                  candidate.learning_outcomes.length > 0 && (
+                    <div className="rounded-xl p-4 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-2.5">
+                      <p className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-[var(--accent-primary-text)]">
+                        What you&apos;ll learn
+                      </p>
+                      <ul className="space-y-2">
+                        {candidate.learning_outcomes.map((item, idx) => (
+                          <li
+                            key={idx}
+                            className="flex items-start gap-2.5 text-[14px] leading-[20px] text-[var(--ink-primary)]"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-[var(--accent-success)] shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                 {/* Study Kit Preview Pills */}
                 <div className="flex flex-wrap items-center gap-2">

@@ -19,6 +19,7 @@ function getGeminiClient(): GoogleGenAI | null {
 export interface TopicPitchResult {
   category: string;
   teaser: string;
+  learning_outcomes: string[];
   study_time: string;
 }
 
@@ -34,6 +35,7 @@ export async function generateTopicPitch(
     return {
       category: preferredCategory || "General Knowledge",
       teaser: sentences || wikiExtract.slice(0, 260),
+      learning_outcomes: [],
       study_time: "20–30 min",
     };
   }
@@ -41,13 +43,17 @@ export async function generateTopicPitch(
   try {
     const response = await ai.models.generateContent({
       model: MODEL_NAME,
-      contents: `You are an editorial curator for a personal self-study app called Curio.
-Given this Wikipedia article title and summary, produce:
-1. "category": a crisp 1–2 word discipline label (e.g., "Ancient History", "Biology", "Philosophy", "World Religions", "Physics", "Psychology", "Art & Culture", "Economics", "Technology", "Literature").${
+      contents: `You are a curriculum designer for a self-study app called Curio.
+A learner just rolled this random Wikipedia topic and needs to decide in 5 seconds whether they want to study it.
+Do NOT write a generic encyclopedia blurb about the topic. Instead, tell the learner CONCRETE, SPECIFIC things they will actually learn!
+
+Produce JSON with:
+1. "category": a crisp 1–2 word discipline label (e.g., "Ancient History", "Biology", "Philosophy", "World Religions", "Physics", "Psychology", "Art & Culture", "Economics", "Technology", "Linguistics").${
         preferredCategory ? ` Note: this topic was rolled in the "${preferredCategory}" discipline.` : ""
       }
-2. "teaser": an engaging, vivid 2-sentence hook explaining what the topic is and why it's genuinely fascinating to study. Avoid cliches like "Dive into" or "Discover the secrets".
-3. "study_time": realistic focused self-study estimate such as "15–25 min", "20–30 min", or "25–40 min".
+2. "teaser": 1–2 direct sentences starting with or centered on what the learner will learn (e.g., "You'll learn how...", "Understand why..."), naming concrete mechanisms, events, or ideas rather than vague poetic praise.
+3. "learning_outcomes": exactly 3 concise, specific bullet points (8–15 words each, no leading bullet symbols) stating concrete concepts, mechanisms, causes, or contrasts the learner will master under this topic.
+4. "study_time": realistic focused self-study estimate such as "15–25 min", "20–30 min", or "25–40 min".
 
 Title: ${title}
 Summary: ${wikiExtract}`,
@@ -58,9 +64,13 @@ Summary: ${wikiExtract}`,
           properties: {
             category: { type: Type.STRING },
             teaser: { type: Type.STRING },
+            learning_outcomes: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
             study_time: { type: Type.STRING },
           },
-          required: ["category", "teaser", "study_time"],
+          required: ["category", "teaser", "learning_outcomes", "study_time"],
         },
         temperature: 0.4,
       },
@@ -70,6 +80,12 @@ Summary: ${wikiExtract}`,
     return {
       category: parsed.category?.trim() || preferredCategory || "General Knowledge",
       teaser: parsed.teaser?.trim() || wikiExtract.slice(0, 260),
+      learning_outcomes: Array.isArray(parsed.learning_outcomes)
+        ? parsed.learning_outcomes
+            .map((s) => String(s).trim())
+            .filter(Boolean)
+            .slice(0, 3)
+        : [],
       study_time: parsed.study_time?.trim() || "20–30 min",
     };
   } catch (err) {
@@ -78,6 +94,7 @@ Summary: ${wikiExtract}`,
     return {
       category: preferredCategory || "General Knowledge",
       teaser: sentences || wikiExtract.slice(0, 260),
+      learning_outcomes: [],
       study_time: "20–30 min",
     };
   }
