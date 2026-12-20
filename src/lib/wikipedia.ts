@@ -498,6 +498,7 @@ export async function fetchWikipediaFullExtract(
 export interface WikiExternalLink {
   url: string;
   domain: string;
+  pageTitle?: string;
 }
 
 export interface WikiRelatedArticle {
@@ -513,7 +514,21 @@ const IGNORED_EXTLINK_DOMAINS = [
   "archive.ph",
   "archive.today",
   "books.google.",
+  "openbookpublishers.com",
+  "gutenberg.org",
+  "hathitrust.org",
+  "openlibrary.org",
+  "press.princeton.edu",
+  "routledge.com",
+  "springer.com",
+  "philpapers.org",
+  "inphoproject.org",
+  "curlie.org",
+  "dmoz",
   "api.semanticscholar.org",
+  "jstor.org",
+  "academia.edu",
+  "researchgate.net",
   "doi.org",
   "worldcat.org",
   "viaf.org",
@@ -536,7 +551,154 @@ const IGNORED_EXTLINK_DOMAINS = [
   "instagram.com",
   "imdb.com",
   "amazon.com",
+  "goodreads.com",
 ];
+
+const REJECTED_URL_PATH_PATTERNS = [
+  /\/(search|browse|catalog|catalogue|index|archive|book|books|isbn|download|shop|store|product|cart)\b/i,
+  /\/s\//i,
+  /[?&](q|query|search|s|keyword)=/i,
+  /\.(pdf|epub|zip|doc|docx|ppt|mp3|wav)$/i,
+];
+
+const PREFERRED_STUDY_DOMAINS = [
+  "britannica.com",
+  "plato.stanford.edu",
+  "iep.utm.edu",
+  "worldhistory.org",
+  "khanacademy.org",
+  "smithsonianmag.com",
+  "aeon.co",
+  "quantamagazine.org",
+  "theconversation.com",
+  "bbc.co.uk",
+  "bbc.com",
+  "pbs.org",
+  "npr.org",
+  "nationalgeographic.com",
+  "scientificamerican.com",
+  "nature.com",
+  "nasa.gov",
+  "nih.gov",
+  "history.com",
+  "livescience.com",
+  "ted.com",
+  "metmuseum.org",
+  "britishmuseum.org",
+];
+
+const EMPTY_OR_BLOCKED_PAGE_PATTERNS = [
+  /nothing found/i,
+  /no results found/i,
+  /0 results/i,
+  /page not found/i,
+  /404 not found/i,
+  /this page (cannot|could not) be found/i,
+  /domain (is )?for sale/i,
+  /access denied/i,
+  /verify you are human/i,
+  /just a moment\.\.\./i,
+  /buy this book/i,
+  /purchase (this )?book/i,
+  /hardback|paperback.*add to cart/i,
+];
+
+function decodeBasicEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Live-verifies that a candidate external study URL:
+ * - Supports valid HTTPS (no SSL errors, no downgrade to http://)
+ * - Returns HTTP 200 HTML with real readable content
+ * - Is NOT an empty search page, 404, bot wall, or full-book store page
+ */
+async function verifyReadableArticle(
+  link: WikiExternalLink
+): Promise<WikiExternalLink | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+
+  try {
+    const res = await fetch(link.url, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "User-Agent": USER_AGENT,
+        Accept: "text/html,application/xhtml+xml",
+      },
+      cache: "no-store",
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) return null;
+    if (!res.url.startsWith("https://")) return null;
+
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("text/html")) return null;
+
+    // Read only the first ~28KB to inspect title & verify real readable content quickly
+    const reader = res.body?.getReader();
+    let html = "";
+    if (reader) {
+      const decoder = new TextDecoder();
+      while (html.length < 28000) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        html += decoder.decode(value, { stream: true });
+      }
+      try {
+        await reader.cancel();
+      } catch {
+        // Ignore stream cancel errors
+      }
+    } else {
+      html = (await res.text()).slice(0, 28000);
+    }
+
+    if (html.length < 1800) return null;
+
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const pageTitle = titleMatch ? decodeBasicEntities(titleMatch[1]) : "";
+    if (
+      !pageTitle ||
+      /^(404|403|error|not found|just a moment|access denied|search results)/i.test(
+        pageTitle
+      )
+    ) {
+      return null;
+    }
+
+    // Strip scripts/styles and check visible snippet for empty/blocked/book-store indicators
+    const textSample = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (textSample.length < 350) return null;
+    if (EMPTY_OR_BLOCKED_PAGE_PATTERNS.some((re) => re.test(textSample))) {
+      return null;
+    }
+
+    return {
+      url: res.url,
+      domain: new URL(res.url).hostname.replace(/^www\./, "").toLowerCase(),
+      pageTitle: pageTitle.slice(0, 140),
+    };
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
 
 export async function fetchWikipediaStudyCandidates(title: string): Promise<{
   externalLinks: WikiExternalLink[];
@@ -547,7 +709,7 @@ export async function fetchWikipediaStudyCandidates(title: string): Promise<{
     format: "json",
     titles: title,
     prop: "extlinks",
-    ellimit: "80",
+    ellimit: "100",
     redirects: "1",
   });
 
@@ -560,7 +722,7 @@ export async function fetchWikipediaStudyCandidates(title: string): Promise<{
     ),
   ]);
 
-  const externalLinks: WikiExternalLink[] = [];
+  const rawCandidates: WikiExternalLink[] = [];
   const seenDomains = new Set<string>();
 
   if (extRes.status === "fulfilled" && extRes.value.ok) {
@@ -572,19 +734,22 @@ export async function fetchWikipediaStudyCandidates(title: string): Promise<{
         : undefined;
       for (const link of firstPage?.extlinks ?? []) {
         const rawUrl = link["*"]?.trim();
-        if (!rawUrl || !rawUrl.startsWith("http")) continue;
-        if (rawUrl.length > 240) continue;
+        // Enforce HTTPS ONLY — never include insecure http:// links
+        if (!rawUrl || !rawUrl.startsWith("https://")) continue;
+        if (rawUrl.length > 220) continue;
+        if (REJECTED_URL_PATH_PATTERNS.some((re) => re.test(rawUrl))) continue;
+
         try {
           const parsed = new URL(rawUrl);
           const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
           if (IGNORED_EXTLINK_DOMAINS.some((blocked) => host.includes(blocked))) {
             continue;
           }
-          if (rawUrl.toLowerCase().endsWith(".pdf")) continue;
+          // Skip bare root homepages (e.g. https://example.org/) that aren't specific articles
+          if (!parsed.pathname || parsed.pathname === "/") continue;
           if (seenDomains.has(host)) continue;
           seenDomains.add(host);
-          externalLinks.push({ url: rawUrl, domain: host });
-          if (externalLinks.length >= 16) break;
+          rawCandidates.push({ url: rawUrl, domain: host });
         } catch {
           continue;
         }
@@ -594,19 +759,46 @@ export async function fetchWikipediaStudyCandidates(title: string): Promise<{
     }
   }
 
+  // Prioritize trusted educational/editorial sites before live-verifying top 10 in parallel
+  rawCandidates.sort((a, b) => {
+    const scoreA = PREFERRED_STUDY_DOMAINS.some((d) => a.domain.includes(d)) ? 1 : 0;
+    const scoreB = PREFERRED_STUDY_DOMAINS.some((d) => b.domain.includes(d)) ? 1 : 0;
+    return scoreB - scoreA;
+  });
+
+  const toVerify = rawCandidates.slice(0, 10);
+  const youtubeCandidates = toVerify.filter(
+    (l) => l.domain.includes("youtube.com") || l.domain.includes("youtu.be")
+  );
+  const webToVerify = toVerify.filter(
+    (l) => !l.domain.includes("youtube.com") && !l.domain.includes("youtu.be")
+  );
+
+  const verifiedResults = await Promise.all(
+    webToVerify.map((candidate) => verifyReadableArticle(candidate))
+  );
+
+  const externalLinks: WikiExternalLink[] = [
+    ...verifiedResults.filter((v): v is WikiExternalLink => v !== null),
+    ...youtubeCandidates,
+  ];
+
   const relatedArticles: WikiRelatedArticle[] = [];
   if (relRes.status === "fulfilled" && relRes.value.ok) {
     try {
       const data = await relRes.value.json();
-      for (const page of (data?.pages ?? []).slice(0, 5)) {
+      for (const page of (data?.pages ?? []).slice(0, 6)) {
         const pageUrl = page?.content_urls?.desktop?.page;
         const pageTitle = page?.titles?.normalized || page?.title;
         const extract = page?.extract || page?.description || "";
         if (!pageUrl || !pageTitle) continue;
+        if (REJECTED_TITLE_PATTERNS.some((re) => re.test(String(pageTitle)))) {
+          continue;
+        }
         relatedArticles.push({
           title: String(pageTitle),
           url: String(pageUrl),
-          description: String(extract).slice(0, 180),
+          description: String(extract).slice(0, 200),
         });
       }
     } catch {

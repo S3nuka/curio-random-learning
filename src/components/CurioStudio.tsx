@@ -179,6 +179,7 @@ export function CurioStudio({
             <StudyWorkspace
               key={data.activeBundle.topic.id}
               bundle={data.activeBundle}
+              onSourcesRefreshed={refreshWorkspace}
               onTopicDropped={async () => {
                 persistCandidate(null, selectedCategory);
                 setCandidate(null);

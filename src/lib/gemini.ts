@@ -152,12 +152,12 @@ export async function curateStudySources(params: {
     ...webExternalLinks.map((l) => ({
       url: l.url,
       domain: l.domain,
-      hint: `External reference from ${l.domain}: ${l.url}`,
+      hint: `Live HTTPS web article on ${l.domain} — Page title: "${l.pageTitle || l.domain}" (${l.url})`,
     })),
     ...params.relatedArticles.map((r) => ({
       url: r.url,
       domain: "en.wikipedia.org",
-      hint: `Related deep-dive topic "${r.title}": ${r.description}`,
+      hint: `Related deep-dive article "${r.title}": ${r.description}`,
     })),
   ];
 
@@ -165,14 +165,19 @@ export async function curateStudySources(params: {
     try {
       const response = await ai.models.generateContent({
         model: MODEL_NAME,
-        contents: `You are curating a study kit for a learner studying "${params.title}" (Category: ${params.category}).
-Below is a numbered list of REAL verified web URLs and related deep-dive articles extracted from Wikipedia.
-Choose the BEST 4 items for someone trying to deeply understand "${params.title}" (prefer reputable readable articles, essays, institutional pages, encyclopedias, and high-value related concepts; avoid login walls or bare homepage links).
+        contents: `You are curating a practical 20–30 minute self-study kit for a learner studying "${params.title}" (Category: ${params.category}).
+Below is a numbered list of REAL, live-verified HTTPS web pages and related Wikipedia deep-dive articles.
+Choose up to 4 BEST items that are PRACTICAL to read in a single sitting (5–15 minute articles, essays, encyclopedia entries, or focused concept explainers).
+
+STRICT QUALITY RULES:
+- NEVER select full books, multi-chapter monographs, book-store pages, bibliography indexes, or empty search directories.
+- Prefer concise, high-clarity articles and directly related sub-concept explainers that genuinely help the learner pass a conceptual exam on "${params.title}".
+- If fewer than 4 external links are genuinely practical short reads, fill the remaining slots with the strongest related Wikipedia deep-dive articles from the list.
 
 For each chosen item, return:
 - "index": the integer index from the list below
-- "title": a clear, human-readable article title (not a raw URL)
-- "description": a crisp 1-sentence study note explaining what the learner will gain from reading it (max 150 chars)
+- "title": a clear, accurate article title matching what the page actually covers
+- "description": a crisp 1-sentence study note explaining what specific concept the learner will learn from reading it (max 150 chars)
 
 ${
   params.needVideos

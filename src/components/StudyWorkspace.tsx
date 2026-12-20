@@ -17,6 +17,7 @@ import {
   Loader2,
   Map as MapIcon,
   Play,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { getCategoryColorClasses } from "@/lib/categories";
@@ -31,14 +32,18 @@ type WorkspaceTab = "roadmap" | "sources" | "flashcards" | "notes";
 interface StudyWorkspaceProps {
   bundle: ActiveTopicBundle;
   onTopicDropped: () => Promise<void>;
+  onSourcesRefreshed?: () => Promise<void>;
 }
 
 export function StudyWorkspace({
   bundle,
   onTopicDropped,
+  onSourcesRefreshed,
 }: StudyWorkspaceProps) {
   const router = useRouter();
-  const { topic, sources, exams, missedConcepts } = bundle;
+  const { topic, sources: initialSources, exams, missedConcepts } = bundle;
+  const [sources, setSources] = useState(initialSources);
+  const [refreshingSources, setRefreshingSources] = useState(false);
 
   const hasRoadmap = Boolean(topic.study_roadmap?.key_concepts?.length);
   const hasFlashcards = Boolean(topic.flashcards?.length);
@@ -103,6 +108,24 @@ export function StudyWorkspace({
     } catch {
       setDropping(false);
       setConfirmDrop(false);
+    }
+  };
+
+  const handleRefreshSources = async () => {
+    setRefreshingSources(true);
+    try {
+      const res = await fetch(`/api/topics/${topic.id}/refresh-sources`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.sources)) {
+        setSources(data.sources);
+        if (onSourcesRefreshed) {
+          await onSourcesRefreshed();
+        }
+      }
+    } finally {
+      setRefreshingSources(false);
     }
   };
 
@@ -483,13 +506,28 @@ export function StudyWorkspace({
               )}
 
               <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[18px] font-bold">
-                    Curated Articles &amp; Deep-Dives
-                  </h2>
-                  <span className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                    {articleSources.length} Verified
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-[18px] font-bold">
+                      Curated Articles &amp; Deep-Dives
+                    </h2>
+                    <span className="text-[12px] font-semibold text-[var(--ink-muted)]">
+                      {articleSources.length} Live-Verified HTTPS
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={refreshingSources}
+                    onClick={() => void handleRefreshSources()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] text-[12px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${refreshingSources ? "animate-spin" : ""}`}
+                    />
+                    <span>
+                      {refreshingSources ? "Verifying links..." : "Refresh Sources"}
+                    </span>
+                  </button>
                 </div>
                 {articleSources.length > 0 ? (
                   <div className="bento-card rounded-2xl divide-y divide-[var(--border-hairline)] overflow-hidden">
